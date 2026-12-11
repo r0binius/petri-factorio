@@ -2,6 +2,8 @@ import { entry, hopPath, segments, type Pt, type Seg } from './geometry'
 import { PLACE_R, TRANS, shapeOf, type Arc, type PNode } from './model'
 
 const NS = 'http://www.w3.org/2000/svg'
+// Ids and values come from other peers: never put them into HTML unescaped.
+const attr = (s: string) => s.replace(/[&"<]/g, c => `&#${c.charCodeAt(0)};`)
 // Distinct, colour-blind-friendlier set; an arc takes the colour of its place, so one item = one colour.
 export const PALETTE = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#0fa3b1', '#f032e6', '#9a6324']
 const colorOf = (id: string, n: PNode) => PALETTE[(n.color ?? [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)) % PALETTE.length]
@@ -31,10 +33,10 @@ export function renderArcs(layer: SVGGElement, nodes: Map<string, PNode>, arcs: 
     const color = from.kind === 'place' ? colorOf(a.from, from) : colorOf(a.to, to)
     const mid = pts[Math.floor((pts.length - 1) / 2)], mid2 = pts[Math.floor((pts.length - 1) / 2) + 1]
     const steep = Math.abs(mid2.y - mid.y) > Math.abs(mid2.x - mid.x) // put the weight beside, not on, a vertical line
-    html += `<g class="arc${id === selected ? ' sel' : ''}" data-arc="${id}">
+    html += `<g class="arc${id === selected ? ' sel' : ''}" data-arc="${attr(id)}">
       <path class="hit" d="${d}"/>
       <path d="${d}" stroke="${color}" marker-end="url(#m${PALETTE.indexOf(color)})"/>
-      <text x="${(mid.x + mid2.x) / 2 + (steep ? 9 : 0)}" y="${(mid.y + mid2.y) / 2 + (steep ? 4 : -6)}" text-anchor="${steep ? 'start' : 'middle'}" fill="${color}">${a.weight}</text>
+      <text x="${(mid.x + mid2.x) / 2 + (steep ? 9 : 0)}" y="${(mid.y + mid2.y) / 2 + (steep ? 4 : -6)}" text-anchor="${steep ? 'start' : 'middle'}" fill="${color}">${Number(a.weight)}</text>
     </g>`
   }
   layer.innerHTML = html
@@ -76,7 +78,7 @@ export function renderNodes(layer: SVGGElement, nodes: Map<string, PNode>, selec
     const key = `${n.tokens}/${!!n.icon}`
     if (tokens.getAttribute('data-n') !== key) {
       tokens.setAttribute('data-n', key)
-      tokens.innerHTML = tokenMarks(n.tokens, !!n.icon)
+      tokens.innerHTML = tokenMarks(Math.floor(Number(n.tokens)) || 0, !!n.icon)
     }
   }
 }

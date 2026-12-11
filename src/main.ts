@@ -1,6 +1,6 @@
 import * as Y from 'yjs'
 import type { Pt } from './geometry'
-import type { Arc, Kind, PNode } from './model'
+import { addArc, addNode, cleanArc, cleanNode, moveNode, remove, type Arc, type Kind, type PNode } from './model'
 import { markers, renderArcs, renderNodes } from './render'
 import { connect } from './sync'
 
@@ -17,7 +17,8 @@ connect(doc, room, online => {
   $('#status').textContent = online ? 'online' : 'offline'
   $('#status').classList.toggle('off', !online)
 })
-addEventListener('hashchange', () => location.reload())
+// Setting the hash above fires hashchange too; only reload for a different room.
+addEventListener('hashchange', () => location.hash.slice(1) !== room && location.reload())
 
 // --- view ------------------------------------------------------------------
 const svg = $<SVGSVGElement>('#canvas')
@@ -28,8 +29,11 @@ const view = { x: 40, y: 40, k: 1 }
 let selected: string | undefined
 let mode: Kind | 'select' | 'arc' = 'select'
 
+// Pan and zoom only move the view; no need to rebuild the arcs.
+const applyView = () => viewG.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`)
+
 function draw() {
-  viewG.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`)
+  applyView()
   const ns = new Map(nodes.entries())
   renderArcs($('#arcs'), ns, new Map(arcs.entries()), selected)
   renderNodes($('#nodes'), ns, selected)
@@ -48,7 +52,7 @@ function isolate() {
     if (aid !== hovered && a.from !== hovered && a.to !== hovered) continue
     near.add(a.from).add(a.to).add(aid)
   }
-  for (const id of near) svg.querySelector(`[data-node="${id}"], [data-arc="${id}"]`)?.classList.add('hl')
+  for (const id of near) svg.querySelector(`[data-node="${CSS.escape(id)}"], [data-arc="${CSS.escape(id)}"]`)?.classList.add('hl')
 }
 svg.addEventListener('pointerover', e => {
   const el = (e.target as Element).closest<HTMLElement>('[data-node], [data-arc]')
@@ -77,46 +81,10 @@ function fit() {
   view.k = Math.min(1.5, r.width / (x1 - x0), r.height / (y1 - y0))
   view.x = (r.width - (x1 - x0) * view.k) / 2 - x0 * view.k
   view.y = (r.height - (y1 - y0) * view.k) / 2 - y0 * view.k
-  draw()
+  applyView()
 }
 
 // --- edits -----------------------------------------------------------------
-const id = () => crypto.randomUUID()
-
-function addNode(kind: Kind, p: Pt) {
-  const nid = id()
-  // Places take colours round-robin so neighbouring item flows rarely share one.
-  const color = [...nodes.values()].filter(n => n.kind === 'place').length
-  nodes.set(nid, { kind, x: Math.round(p.x), y: Math.round(p.y), label: '', tokens: 0, ...(kind === 'place' && { color }) })
-  return nid
-}
-
-function addArc(from: string, to: string) {
-  const a = nodes.get(from), b = nodes.get(to)
-  if (!a || !b || a.kind === b.kind) return // Petri nets only connect place <-> transition
-  for (const [aid, arc] of arcs) if (arc.from === from && arc.to === to) return void (selected = aid)
-  selected = id()
-  arcs.set(selected, { from, to, weight: 1 })
-}
-
-function moveNode(nid: string, p: Pt) {
-  doc.transact(() => {
-    nodes.set(nid, { ...nodes.get(nid)!, x: Math.round(p.x), y: Math.round(p.y) })
-    // A routed arc no longer fits once an end moves: fall back to a straight line until the next auto-layout.
-    for (const [aid, a] of arcs) if (a.points && (a.from === nid || a.to === nid)) arcs.set(aid, { ...a, points: undefined })
-  })
-}
-
-function remove(sel: string) {
-  doc.transact(() => {
-    if (nodes.has(sel)) {
-      nodes.delete(sel)
-      for (const [aid, a] of arcs) if (a.from === sel || a.to === sel) arcs.delete(aid)
-    } else arcs.delete(sel)
-  })
-  selected = undefined
-}
-
 async function autoLayout() {
   const { layout } = await import('./layout') // elkjs is ~1.4 MB, load on first use
   const { pos, routes } = await layout(new Map(nodes.entries()), new Map(arcs.entries()))
@@ -162,7 +130,7 @@ svg.addEventListener('pointerdown', e => {
   } else if (aid) {
     selected = aid
   } else if (mode === 'place' || mode === 'transition') {
-    selected = addNode(mode, p)
+    selected = addNode(nodes, mode, p)
   } else {
     selected = undefined
     drag = { t: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }
@@ -176,8 +144,8 @@ svg.addEventListener('pointermove', e => {
   const p = world(e)
   if (drag.t === 'pan') {
     view.x = drag.vx + e.clientX - drag.sx; view.y = drag.vy + e.clientY - drag.sy
-    draw()
-  } else if (drag.t === 'move') moveNode(drag.nid, { x: p.x + drag.dx, y: p.y + drag.dy })
+    applyView()
+  } else if (drag.t === 'move') moveNode(nodes, arcs, drag.nid, { x: p.x + drag.dx, y: p.y + drag.dy })
   else { ghost.setAttribute('x2', String(p.x)); ghost.setAttribute('y2', String(p.y)) }
 })
 
@@ -185,13 +153,15 @@ svg.addEventListener('pointerup', e => {
   if (drag?.t === 'arc') {
     ghost.removeAttribute('x1'); ghost.removeAttribute('x2'); ghost.removeAttribute('y1'); ghost.removeAttribute('y2')
     const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-node]') as HTMLElement | null
-    const from = drag.from
+    const from = drag.from, src = nodes.get(from)
     doc.transact(() => {
-      if (over?.dataset.node) addArc(from, over.dataset.node)
-      else if (!over) { // dropped on empty canvas: create the opposite node there
-        const p = world(e), src = nodes.get(from)!
-        if (Math.hypot(p.x - src.x, p.y - src.y) > 40) addArc(from, addNode(src.kind === 'place' ? 'transition' : 'place', p))
+      let aid: string | undefined
+      if (over?.dataset.node) aid = addArc(nodes, arcs, from, over.dataset.node)
+      else if (!over && src) { // dropped on empty canvas: create the opposite node there
+        const p = world(e)
+        if (Math.hypot(p.x - src.x, p.y - src.y) > 40) aid = addArc(nodes, arcs, from, addNode(nodes, src.kind === 'place' ? 'transition' : 'place', p))
       }
+      if (aid) selected = aid
     })
   }
   drag = undefined
@@ -203,7 +173,7 @@ svg.addEventListener('wheel', e => {
   const r = svg.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top
   const k = Math.min(4, Math.max(0.15, view.k * Math.exp(-e.deltaY * 0.0015)))
   view.x = mx - (mx - view.x) * (k / view.k); view.y = my - (my - view.y) * (k / view.k); view.k = k
-  draw()
+  applyView()
 }, { passive: false })
 
 function editWeight(aid: string) {
@@ -215,7 +185,7 @@ function editWeight(aid: string) {
 const dialog = $<HTMLDialogElement>('#edit')
 const form = dialog.querySelector('form')!
 const iconGrid = $<HTMLDivElement>('#icons')
-const icons: Promise<{ name: string; file: string }[]> = fetch('/icons.json').then(r => r.json())
+const icons: Promise<{ name: string; file: string }[]> = fetch('/icons.json').then(r => r.json()).catch(() => [])
 let pickedIcon: string | undefined
 
 async function showIcons(q: string) {
@@ -270,6 +240,7 @@ $<HTMLButtonElement>('#export').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ nodes: nodes.toJSON(), arcs: arcs.toJSON() }, null, 1)], { type: 'application/json' }))
   a.download = `petri-${room.slice(0, 8)}.json`
   a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href))
 }
 $<HTMLInputElement>('#import').onchange = async e => {
   const input = e.target as HTMLInputElement
@@ -277,13 +248,13 @@ $<HTMLInputElement>('#import').onchange = async e => {
   input.value = ''
   if (!file) return
   try {
-    const data = JSON.parse(await file.text()) as { nodes: Record<string, PNode>; arcs: Record<string, Arc> }
-    if (typeof data.nodes !== 'object' || typeof data.arcs !== 'object') throw new Error('nodes/arcs fehlen')
+    const data = JSON.parse(await file.text())
+    if (!data?.nodes || !data?.arcs || typeof data.nodes !== 'object' || typeof data.arcs !== 'object') throw new Error('nodes/arcs fehlen')
     if (nodes.size && !confirm('Aktuelles Netz durch Import ersetzen?')) return
     doc.transact(() => {
       nodes.clear(); arcs.clear()
-      for (const [k, v] of Object.entries(data.nodes)) nodes.set(k, v)
-      for (const [k, v] of Object.entries(data.arcs)) arcs.set(k, v)
+      for (const [k, v] of Object.entries(data.nodes)) { const n = cleanNode(v); if (n) nodes.set(k, n) }
+      for (const [k, v] of Object.entries(data.arcs)) { const a = cleanArc(v); if (a) arcs.set(k, a) }
     })
     fit()
   } catch (err) { alert(`Import fehlgeschlagen: ${err}`) }
@@ -295,7 +266,7 @@ addEventListener('keydown', e => {
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? undo.redo() : undo.undo() }
   else if (mod && e.key === 'y') { e.preventDefault(); undo.redo() }
   else if (mod) return
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { remove(selected); draw() }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { remove(nodes, arcs, selected); selected = undefined; draw() }
   else if (e.key === 'Escape') setMode('select')
   else if (e.key === 'Enter' && selected && nodes.has(selected)) editNode(selected)
   else {

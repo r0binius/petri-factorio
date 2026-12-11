@@ -38,6 +38,4 @@ export class Room extends DurableObject<Env> {
     for (const other of this.ctx.getWebSockets()) if (other !== ws) other.send(update)
     await this.ctx.storage.put('doc', Y.encodeStateAsUpdate(this.doc))
   }
-
-  async webSocketClose(ws: WebSocket, code: number) { ws.close(code) }
 }
