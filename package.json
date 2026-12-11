@@ -2,6 +2,7 @@
   "name": "petri-factorio",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.9.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p . && tsc -p worker && vite build",
