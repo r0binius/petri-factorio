@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px system-ui, sans-serif; color: #222; }
+header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #ddd; background: #fafafa; flex-wrap: wrap; }
+.modes { display: flex; }
+.modes button { border-radius: 0; margin-left: -1px; }
+button, .button { font: inherit; padding: 4px 10px; border: 1px solid #bbb; border-radius: 4px; background: #fff; cursor: pointer; }
+button.on { background: #222; color: #fff; }
+button.primary { background: #4363d8; color: #fff; border-color: #4363d8; }
+#status { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #3cb44b; color: #fff; }
+#status.off { background: #e6194b; }
+#canvas { flex: 1; width: 100%; background: #fff; outline: none; touch-action: none; user-select: none; }
+#canvas.place, #canvas.transition { cursor: crosshair; }
+.help { margin: 0; padding: 4px 10px; font-size: 12px; color: #777; border-top: 1px solid #eee; }
+
+[data-node] > circle, [data-node] > rect { fill: #fff; stroke: #222; stroke-width: 2; }
+[data-node] { cursor: move; }
+[data-node].sel > circle, [data-node].sel > rect { stroke: #4363d8; stroke-width: 4; }
+[data-node] .label { font-size: 13px; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+[data-node] .tokens { fill: #222; }
+[data-node] .tokens text { font-size: 17px; font-weight: bold; text-anchor: middle; }
+[data-node] .tokens .badge { font-size: 12px; fill: #fff; paint-order: stroke; stroke: #222; stroke-width: 5px; stroke-linejoin: round; }
+.arc path { fill: none; stroke-width: 2; }
+.arc path.hit { stroke: transparent; stroke-width: 12; cursor: pointer; }
+.arc text { font-size: 12px; font-weight: bold; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.arc.sel path:not(.hit) { stroke-width: 4; }
+#arcs:has(.arc:hover) .arc:not(:hover) { opacity: .15; }
+#ghost { stroke: #999; stroke-width: 2; stroke-dasharray: 5 4; }
+
+dialog { border: 1px solid #ccc; border-radius: 8px; width: min(520px, 95vw); }
+dialog label { display: block; margin-bottom: 8px; }
+dialog input { width: 100%; font: inherit; padding: 4px; }
+#icons { display: grid; grid-template-columns: repeat(auto-fill, 40px); gap: 4px; max-height: 260px; overflow: auto; margin-bottom: 8px; }
+#icons button { padding: 3px; width: 40px; height: 40px; }
+#icons button.on { background: #cfd8f7; color: inherit; }
+#icons img { width: 32px; height: 32px; display: block; }
+menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; margin: 0; }
+menu .primary { order: 3; }
+menu [value=clear-icon] { margin-right: auto; }

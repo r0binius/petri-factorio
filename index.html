@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Petri-Factorio</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header>
+    <strong>Petri-Factorio</strong>
+    <div class="modes" role="group" aria-label="Werkzeug">
+      <button data-mode="select" title="Auswählen / verschieben (V)">↖ V</button>
+      <button data-mode="place" title="Stelle setzen (P)">◯ P</button>
+      <button data-mode="transition" title="Transition setzen (T)">▢ T</button>
+      <button data-mode="arc" title="Kante ziehen (A, oder Shift+Ziehen)">→ A</button>
+    </div>
+    <button id="layout" title="Automatisch anordnen (L)">Auto-Layout</button>
+    <button id="fit" title="Alles zeigen (F)">Einpassen</button>
+    <button id="undo" title="Rückgängig (Strg+Z)">↶</button>
+    <button id="redo" title="Wiederholen (Strg+Shift+Z)">↷</button>
+    <button id="export">Export</button>
+    <label class="button">Import<input id="import" type="file" accept=".json" hidden></label>
+    <button id="share" title="Link kopieren">Link kopieren</button>
+    <span id="status" class="off">offline</span>
+  </header>
+  <svg id="canvas" tabindex="0" aria-label="Petri-Netz">
+    <defs id="defs"></defs>
+    <g id="view"><g id="arcs"></g><g id="nodes"></g><line id="ghost"/></g>
+  </svg>
+  <p class="help">Leerfläche ziehen = verschieben · Mausrad = Zoom · Doppelklick auf Stelle = Name/Icon/Marken, auf Transition = Name, auf Kante = Gewicht · Kante ins Leere ziehen = neuer Knoten · Entf = löschen</p>
+  <dialog id="edit">
+    <form method="dialog">
+      <label>Name <input name="label" autocomplete="off"></label>
+      <label class="place-only">Marken <input name="tokens" type="number" min="0"></label>
+      <label class="place-only">Icon <input name="search" placeholder="suchen…" autocomplete="off"></label>
+      <div id="icons" class="place-only" role="listbox" aria-label="Icons"></div>
+      <!-- OK first: Enter in a field submits with the first button -->
+      <menu><button value="ok" class="primary">OK</button><button value="clear-icon" class="place-only">Icon entfernen</button><button value="cancel" formnovalidate>Abbrechen</button></menu>
+    </form>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
