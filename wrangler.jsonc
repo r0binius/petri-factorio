@@ -1,0 +1,9 @@
+{
+  "name": "petri-factorio",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "factorio.gobin.studio", "custom_domain": true }],
+  "assets": { "directory": "dist", "not_found_handling": "single-page-application" },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}
