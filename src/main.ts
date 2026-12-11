@@ -235,13 +235,54 @@ $<HTMLButtonElement>('#fit').onclick = fit
 $<HTMLButtonElement>('#undo').onclick = () => undo.undo()
 $<HTMLButtonElement>('#redo').onclick = () => undo.redo()
 $<HTMLButtonElement>('#share').onclick = () => navigator.clipboard.writeText(location.href)
-$<HTMLButtonElement>('#export').onclick = () => {
+function download(blob: Blob, ext: string) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ nodes: nodes.toJSON(), arcs: arcs.toJSON() }, null, 1)], { type: 'application/json' }))
-  a.download = `petri-${room.slice(0, 8)}.json`
+  a.href = URL.createObjectURL(blob)
+  a.download = `petri-${room.slice(0, 8)}.${ext}`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href))
 }
+$<HTMLButtonElement>('#export').onclick = () =>
+  download(new Blob([JSON.stringify({ nodes: nodes.toJSON(), arcs: arcs.toJSON() }, null, 1)], { type: 'application/json' }), 'json')
+
+/** The whole net as PNG, independent of the current pan/zoom. */
+async function exportPng() {
+  if (!nodes.size) return
+  const boxes = [$<SVGGElement>('#arcs').getBBox(), $<SVGGElement>('#nodes').getBBox()].filter(b => b.width || b.height)
+  const pad = 20, x = Math.min(...boxes.map(b => b.x)) - pad, y = Math.min(...boxes.map(b => b.y)) - pad
+  const w = Math.max(...boxes.map(b => b.x + b.width)) - x + pad, h = Math.max(...boxes.map(b => b.y + b.height)) - y + pad
+  const clone = svg.cloneNode(true) as SVGSVGElement
+  clone.removeAttribute('id') // #canvas sizes it to 100% of the page
+  clone.classList.remove('focus')
+  clone.querySelectorAll('.sel').forEach(el => el.classList.remove('sel'))
+  clone.querySelector('#ghost')?.remove()
+  clone.querySelector('#view')!.removeAttribute('transform')
+  Object.entries({ xmlns: 'http://www.w3.org/2000/svg', viewBox: `${x} ${y} ${w} ${h}`, width: `${w}`, height: `${h}`, style: 'font: 14px system-ui, sans-serif' })
+    .forEach(([k, v]) => clone.setAttribute(k, v))
+  // An SVG drawn as image loads nothing external: inline the styles and icons.
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style')
+  style.textContent = [...document.styleSheets].flatMap(s => [...s.cssRules].map(r => r.cssText)).join('\n')
+  clone.prepend(style)
+  await Promise.all([...clone.querySelectorAll('image[href]')].map(async img => {
+    const blob = await (await fetch(img.getAttribute('href')!)).blob()
+    img.setAttribute('href', await new Promise<string>(ok => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsDataURL(blob) }))
+  }))
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml' }))
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const scale = 2 // crisp on high-DPI screens and when zoomed in
+    const canvas = Object.assign(document.createElement('canvas'), { width: w * scale, height: h * scale })
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    canvas.toBlob(b => b && download(b, 'png'))
+  } catch (err) { alert(`Bild-Export fehlgeschlagen: ${err}`) }
+  finally { URL.revokeObjectURL(url) }
+}
+$<HTMLButtonElement>('#png').onclick = exportPng
 $<HTMLInputElement>('#import').onchange = async e => {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
