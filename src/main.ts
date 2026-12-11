@@ -33,12 +33,33 @@ function draw() {
   const ns = new Map(nodes.entries())
   renderArcs($('#arcs'), ns, new Map(arcs.entries()), selected)
   renderNodes($('#nodes'), ns, selected)
+  isolate()
 }
 doc.on('update', draw)
 
+// Hover isolation: a node shows everything it consumes and feeds, an arc its two ends; the rest fades.
+let hovered: string | undefined
+function isolate() {
+  svg.classList.toggle('focus', !!hovered)
+  svg.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'))
+  if (!hovered) return
+  const near = new Set([hovered])
+  for (const [aid, a] of arcs) {
+    if (aid !== hovered && a.from !== hovered && a.to !== hovered) continue
+    near.add(a.from).add(a.to).add(aid)
+  }
+  for (const id of near) svg.querySelector(`[data-node="${id}"], [data-arc="${id}"]`)?.classList.add('hl')
+}
+svg.addEventListener('pointerover', e => {
+  const el = (e.target as Element).closest<HTMLElement>('[data-node], [data-arc]')
+  const id = el?.dataset.node ?? el?.dataset.arc
+  if (id !== hovered) { hovered = id; isolate() }
+})
+svg.addEventListener('pointerleave', () => { hovered = undefined; isolate() })
+
 function setMode(m: typeof mode) {
   mode = m
-  svg.setAttribute('class', m)
+  svg.dataset.mode = m // not a class: 'arc' would match the arc styles
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', (b as HTMLElement).dataset.mode === m))
 }
 setMode('select')

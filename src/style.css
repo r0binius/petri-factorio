@@ -10,7 +10,7 @@ button.primary { background: #4363d8; color: #fff; border-color: #4363d8; }
 #status { margin-left: auto; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #3cb44b; color: #fff; }
 #status.off { background: #e6194b; }
 #canvas { flex: 1; width: 100%; background: #fff; outline: none; touch-action: none; user-select: none; }
-#canvas.place, #canvas.transition { cursor: crosshair; }
+#canvas[data-mode=place], #canvas[data-mode=transition] { cursor: crosshair; }
 .help { margin: 0; padding: 4px 10px; font-size: 12px; color: #777; border-top: 1px solid #eee; }
 
 [data-node] > circle, [data-node] > rect { fill: #fff; stroke: #222; stroke-width: 2; }
@@ -24,7 +24,7 @@ button.primary { background: #4363d8; color: #fff; border-color: #4363d8; }
 .arc path.hit { stroke: transparent; stroke-width: 12; cursor: pointer; }
 .arc text { font-size: 12px; font-weight: bold; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
 .arc.sel path:not(.hit) { stroke-width: 4; }
-#arcs:has(.arc:hover) .arc:not(:hover) { opacity: .15; }
+#canvas.focus :is([data-node], .arc):not(.hl) { opacity: .15; }
 #ghost { stroke: #999; stroke-width: 2; stroke-dasharray: 5 4; }
 
 dialog { border: 1px solid #ccc; border-radius: 8px; width: min(520px, 95vw); }
